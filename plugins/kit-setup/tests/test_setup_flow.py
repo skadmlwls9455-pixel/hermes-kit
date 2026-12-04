@@ -26,6 +26,7 @@ class SetupFlow(unittest.TestCase):
         bootstrap.ensure_setup_enabled(self.root)
         bootstrap.ensure_setup_enabled(self.root)
         self.assertEqual(config_store.read(self.root)['plugins']['enabled'],['rtk-rewrite','kit-setup'])
+    @patch.dict(os.environ,{'KIT_HERMES_RTK':''})
     def test_hermes_rtk_is_off_only_while_the_main_model_goes_through_omniroute(self):
         (self.root/'plugins/rtk-rewrite').mkdir(parents=True)
         config_store.write(self.root,{'plugins.enabled':['kit-setup','rtk-rewrite']},remember=False)
@@ -36,6 +37,20 @@ class SetupFlow(unittest.TestCase):
         config_store.write(self.root,{'model.provider':'openai-codex'},remember=False)
         self.assertTrue(bootstrap.rtk_follows_route(self.root))
         self.assertEqual(config_store.read(self.root)['plugins']['enabled'],['kit-setup','rtk-rewrite'])
+    def test_kit_hermes_rtk_on_keeps_rtk_behind_omniroute(self):
+        (self.root/'plugins/rtk-rewrite').mkdir(parents=True)
+        config_store.write(self.root,{'plugins.enabled':['kit-setup'],'model.provider':'kit-omniroute'},remember=False)
+        with patch.dict(os.environ,{'KIT_HERMES_RTK':'on'}):
+            self.assertTrue(bootstrap.rtk_follows_route(self.root))
+        self.assertEqual(config_store.read(self.root)['plugins']['enabled'],['kit-setup','rtk-rewrite'])
+        self.assertIn('tools.override',config_store.read(self.root)['plugins']['entries']['rtk-rewrite']['granted_capabilities'])
+    def test_kit_hermes_rtk_is_read_from_dotenv_when_env_is_missing(self):
+        (self.root/'plugins/rtk-rewrite').mkdir(parents=True)
+        (self.root/'.env').write_text('KIT_HERMES_RTK=on\n')
+        config_store.write(self.root,{'plugins.enabled':['kit-setup'],'model.provider':'kit-omniroute'},remember=False)
+        with patch.dict(os.environ,{}):
+            os.environ.pop('KIT_HERMES_RTK',None)
+            self.assertTrue(bootstrap.rtk_follows_route(self.root))
     def test_wizard_does_not_count_hermes_default_model_as_connected(self):
         config_store.write(self.root,{'model.provider':'auto','model.default':'anthropic/claude-opus-4.6'},remember=False)
         self.assertFalse(readiness.wizard_status(self.root)['model'])

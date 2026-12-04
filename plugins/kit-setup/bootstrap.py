@@ -66,11 +66,31 @@ def rtk_follows_route(data_dir):
     root=Path(data_dir);config=read(root)
     model=config.get('model') or {}
     via_omniroute=isinstance(model,dict) and (model.get('provider') in ('omniroute','kit-omniroute') or ':20128' in str(model.get('base_url') or ''))
+    # KIT_HERMES_RTK=on keeps Hermes RTK even behind OmniRoute: it shrinks output before it reaches
+    # the transcript and memory, which OmniRoute's wire-level compression cannot do.
+    forced=_hermes_rtk_forced(root)
+    if forced:via_omniroute=False
     enabled=list((config.get('plugins') or {}).get('enabled') or [])
     want=[p for p in enabled if p!=RTK_PLUGIN] if via_omniroute else \
         enabled+([RTK_PLUGIN] if (root/'plugins'/RTK_PLUGIN).is_dir() and RTK_PLUGIN not in enabled else [])
     if want!=enabled:write(root,{'plugins.enabled':want},remember=False)
+    if forced and RTK_PLUGIN in want:
+        # rtk-rewrite rewrites terminal args via tools.override; without the grant Hermes skips it.
+        entry=((read(root).get('plugins') or {}).get('entries') or {}).get(RTK_PLUGIN) or {}
+        granted=list(entry.get('granted_capabilities') or [])
+        if 'tools.override' not in granted:
+            write(root,{f'plugins.entries.{RTK_PLUGIN}.granted_capabilities':sorted(granted+['tools.override'])},remember=False)
     return RTK_PLUGIN in want
+
+def _hermes_rtk_forced(root):
+    """KIT_HERMES_RTK from the process env, else from $HERMES_HOME/.env (cont-init gets no container env)."""
+    value=os.environ.get('KIT_HERMES_RTK')
+    if value is None:
+        try:
+            for line in (Path(root)/'.env').read_text().splitlines():
+                if line.startswith('KIT_HERMES_RTK='):value=line.split('=',1)[1]
+        except OSError:pass
+    return (value or '').strip().strip('"').lower() in ('1','on','true','yes')
 
 def boot(data_dir):
     root=Path(data_dir)
@@ -85,6 +105,8 @@ def boot(data_dir):
     from omh_routing import apply as apply_omh_routing
     routing=apply_omh_routing(root)
     if routing['changed']:print('[kit] OMH 라우팅: '+routing['message'])
+    try:print('[kit] Hermes RTK: '+('켜짐' if rtk_follows_route(root) else 'OmniRoute가 압축하므로 꺼짐'))
+    except Exception as exc:print('[kit] RTK 경로 확인 실패: '+type(exc).__name__)
     try:
         from roles import sync_roles
         sync_roles(root)
