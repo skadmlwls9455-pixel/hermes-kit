@@ -103,13 +103,44 @@ def budget_for_context_window(context_length: int | None) -> BudgetConfig:
     )
 """
 
-def main():
-    if not TARGET.exists():
-        print(f"Target {TARGET} not found!")
-        return 1
-    TARGET.write_text(NEW_CONTENT, encoding="utf-8")
-    print(f"Successfully patched {TARGET} with 8k budget caps.")
+# Hermes >= v0.23.6 folded tools/budget_config.py into tools/results.py (window-scaled caps, same
+# BudgetConfig). Overwriting that module would drop everything else in it, so only the default caps
+# are lowered there; the window scaling then shrinks them further for small-context models.
+RESULTS = Path("/opt/hermes/tools/results.py")
+RESULTS_EDITS = (
+    ("DEFAULT_RESULT_SIZE_CHARS: int = 100_000\n", "DEFAULT_RESULT_SIZE_CHARS: int = 8_000  # hermes-kit\n"),
+    ("DEFAULT_TURN_BUDGET_CHARS: int = 200_000\n", "DEFAULT_TURN_BUDGET_CHARS: int = 24_000  # hermes-kit\n"),
+    ("DEFAULT_MCP_RESULT_SIZE_CHARS: int = 50_000\n", "DEFAULT_MCP_RESULT_SIZE_CHARS: int = 4_000  # hermes-kit\n"),
+)
+
+
+def _patch_results() -> int:
+    src = RESULTS.read_text(encoding="utf-8")
+    if all(new in src for _, new in RESULTS_EDITS):
+        print(f"{RESULTS}: already patched")
+        return 0
+    for old, new in RESULTS_EDITS:
+        if new in src:
+            continue
+        if src.count(old) != 1:
+            print(f"{RESULTS}: anchor not found: {old.strip()}")
+            return 1
+        src = src.replace(old, new)
+    compile(src, str(RESULTS), "exec")
+    RESULTS.write_text(src, encoding="utf-8")
+    print(f"Successfully patched {RESULTS} with 8k budget caps.")
     return 0
+
+
+def main():
+    if TARGET.exists():
+        TARGET.write_text(NEW_CONTENT, encoding="utf-8")
+        print(f"Successfully patched {TARGET} with 8k budget caps.")
+        return 0
+    if RESULTS.exists() and "class BudgetConfig" in RESULTS.read_text(encoding="utf-8"):
+        return _patch_results()
+    print(f"Target {TARGET} not found (nor BudgetConfig in {RESULTS})!")
+    return 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

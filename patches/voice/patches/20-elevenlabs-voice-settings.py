@@ -6,7 +6,7 @@ model_id, so those keys are silently ignored.
 Inert unless ``tts.provider: elevenlabs`` — the changed code is inside the ElevenLabs synth function
 and the SDK import is local to it, so edge/openai/… users can apply it or skip it (``apply.sh --skip 20``).
 
-Touches: tools/tts_tool_providers.py.
+Touches: speech/synthesis/providers.py (Hermes >= v0.23.6) or tools/tts_tool_providers.py (older).
 """
 from _patchlib import replace_blocks, root_from_args
 
@@ -48,4 +48,8 @@ NEW = '''    try:
     audio_generator = client.text_to_speech.convert(**convert_kwargs)'''
 
 if __name__ == "__main__":
-    replace_blocks(root_from_args() / "tools/tts_tool_providers.py", [(OLD, NEW)], "VoiceSettings(**vs_kwargs)")
+    root = root_from_args()
+    # v0.23.6 moved the provider synths out of tools/ into speech/synthesis/; the block itself is unchanged.
+    target = next((root / rel for rel in ("speech/synthesis/providers.py", "tools/tts_tool_providers.py")
+                   if (root / rel).is_file()), root / "speech/synthesis/providers.py")
+    replace_blocks(target, [(OLD, NEW)], "VoiceSettings(**vs_kwargs)")

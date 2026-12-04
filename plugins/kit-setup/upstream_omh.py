@@ -19,9 +19,9 @@ import urllib.request
 
 from components import _locked, _read_state, _save_state
 
-OMH_COMMIT = '78e2c3b62e75a15da59e0e7e9cbc60762dc074cf'
-OMH_VERSION = '5.0.0'
-OMH_SHA256 = '717a5636942f3d600036891caf754c27d14bcd3488f438876136ba57fe15139b'
+OMH_COMMIT = '27aa09f3eaf8ade51c3a9a4490e4da740a1bc735'
+OMH_VERSION = '5.0.3'
+OMH_SHA256 = '817eacf1c2c55271c1b731f89236cd2ea57d992238c5a246a5990cd36bf0ef85'
 OMH_URL = 'https://codeload.github.com/rlaope/oh-my-hermes/tar.gz/' + OMH_COMMIT
 CATEGORIES = ('quick', 'deep', 'architect', 'artistry', 'ultrabrain', 'writing',
               'visual-engineering', 'capable', 'simple-work', 'deep-work',
@@ -239,7 +239,7 @@ def _fetch_omh_archive():
 
 
 def upgrade_upstream_omh(data_dir, *, host_version=None):
-    """Upgrade an existing OMH installation in-place to the pinned OMH_VERSION (v5.0.0),
+    """Upgrade an existing OMH installation in-place to the pinned OMH_VERSION (v5.0.3),
     preserving the user's saved per-task routing chains, providers.json, and profiles."""
     data = Path(data_dir).resolve()
     state = _read_state(data)

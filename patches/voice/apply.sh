@@ -20,7 +20,7 @@ done
 [ -d "$ROOT/gateway" ] || { echo "not a Hermes install: $ROOT (pass --root)" >&2; exit 2; }
 
 if [ "$MODE" = rollback ]; then
-  for f in tools/tts_tool.py tools/tts_tool_providers.py gateway/run_voice.py gateway/run_startup.py \
+  for f in tools/tts_tool.py tools/tts_tool_providers.py speech/synthesis/providers.py gateway/run_voice.py gateway/run_startup.py \
            gateway/run.py gateway/run_busy.py gateway/slash_commands.py gateway/platforms/base.py \
            hermes_cli/commands.py hermes_cli/config_defaults.py plugins/platforms/discord/adapter.py; do
     first=$(ls "$ROOT/$f".bak-*-hvp 2>/dev/null | sort | head -1)

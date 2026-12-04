@@ -179,15 +179,23 @@ if __name__ == "__main__":
     replace_blocks(root / "gateway/run_voice.py", [(
         "    async def _handle_voice_channel_input(",
         RUN_VOICE_METHODS + "\n    async def _handle_voice_channel_input(")], "_wire_voice_auto_follow")
+    # Startup hook, newest first. <= v0.23.3 wired it next to the Teams pipeline; v0.23.6 dropped that call,
+    # so hook the post-connect services step instead (runs once, after the platform adapters connected).
+    startup_anchors = (
+        "        self._spawn_supervised(self._hosted_room_worker_watcher, \"hosted_room_worker\")\n"
+        "        self._start_loop_heartbeat_task()\n",
+        "        self._wire_teams_pipeline_runtime()\n",
+    )
     wired = False
     for cand in (root / "gateway/run_startup.py", root / "gateway/run.py"):
-        if cand.exists() and "        self._wire_teams_pipeline_runtime()\n" in cand.read_text(encoding="utf-8"):
-            replace_blocks(cand, [(
-                "        self._wire_teams_pipeline_runtime()\n",
-                "        self._wire_teams_pipeline_runtime()\n        self._wire_voice_auto_follow()\n")],
-                "_wire_voice_auto_follow()")
+        src = cand.read_text(encoding="utf-8") if cand.exists() else ""
+        anchor = next((a for a in startup_anchors if a in src), None)
+        if anchor is not None:
+            replace_blocks(cand, [(anchor, anchor + "        self._wire_voice_auto_follow()\n")],
+                           "_wire_voice_auto_follow()")
             wired = True
             break
     if not wired:
-        raise SystemExit("50-voice-auto-follow: _wire_teams_pipeline_runtime() anchor not found in gateway/run_startup.py or gateway/run.py")
+        raise SystemExit("50-voice-auto-follow: no startup anchor (_start_loop_heartbeat_task / "
+                         "_wire_teams_pipeline_runtime) found in gateway/run_startup.py or gateway/run.py")
 
