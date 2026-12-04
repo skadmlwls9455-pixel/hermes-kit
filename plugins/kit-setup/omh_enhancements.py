@@ -45,10 +45,13 @@ DEFAULT_EFFORTS = {
 }
 BASE_ALIAS = 'student-selected'
 HOOK_FILE = 'plugins/omh/hooks/tool_hooks.py'
-PINNED_FILES = {HOOK_FILE: '93411ca09687aced2e891820e7526659d0a4b04ca45b4638f091cf70b458b4db'}
+PINNED_FILES = {HOOK_FILE: '126ffc6b12960779a9729f576827947894911ad3c69a7cc680d9aa6f866ed649'}  # OMH 5.0.3
 KNOWN_HOOK_HASHES = frozenset({
     'a0382ed1cf9f78f0cf9202395c027cd29a01953a3b7983d2142747d764b60e3b',  # OMH 2.0.5
     '93411ca09687aced2e891820e7526659d0a4b04ca45b4638f091cf70b458b4db',  # OMH 5.0.0
+    # OMH 5.0.3: additive changes only (PR delivery gate, messenger judgement); pre_tool_call(**kwargs)
+    # keeps the same directive contract, so the appended wrapper still composes.
+    '126ffc6b12960779a9729f576827947894911ad3c69a7cc680d9aa6f866ed649',  # OMH 5.0.3
 })
 ROUTE_TOOL = 'plugins/omh/tools/delegate_route_tool.py'  # patched only by v1 receipts
 SETTINGS = '.omh/routing/kit-enhanced.json'
@@ -421,7 +424,7 @@ def enable_locked(data, *, updates=None, remove=(), base=False):
         pinned = PINNED_FILES[HOOK_FILE]
         allowed_hashes = KNOWN_HOOK_HASHES if pinned in KNOWN_HOOK_HASHES else {pinned}
         if hook is None or _sha(hook) not in allowed_hashes:
-            raise ValueError('pinned unmodified OMH 5.0.0 required')
+            raise ValueError('pinned unmodified OMH (5.0.0 or 5.0.3) required')
         if _read(data, RUNTIME) is not None or _read(data, SETTINGS) is not None:
             raise ValueError('unmanaged enhancement exists')
         provider_blob, chain_blob = (_read(data, name) for name in ROUTE_FILES)
